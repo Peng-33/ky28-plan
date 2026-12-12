@@ -1,7 +1,8 @@
 (() => {
   const STORAGE_KEY = 'ky28_cust_ai_study_v1';
   const EXAM_DATE = new Date('2027-12-25T08:30:00');
-  const RING_CIRCUMFERENCE = 2 * Math.PI * 28; // r=28 -> 175.93
+  const WEEK_RING_CIRC = 2 * Math.PI * 31;  // r=31 -> 194.78
+  const FOCUS_RING_CIRC = 2 * Math.PI * 94; // r=94 -> 590.62
   const DAYS = ['全部', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const SUBJECT_META = {
     math: { name: '数学二', cls: 'subj-math', accent: 'accent-math', seg: 'dist-seg-math' },
@@ -9,6 +10,17 @@
     control: { name: '自控原理', cls: 'subj-control', accent: 'accent-control', seg: 'dist-seg-control' },
     politics: { name: '政治', cls: 'subj-politics', accent: 'accent-politics', seg: 'dist-seg-politics' },
     other: { name: '测验/复盘', cls: 'subj-other', accent: 'accent-other', seg: 'dist-seg-other' }
+  };
+
+  // 全矢量线性 SVG 图标库（零 Emoji）
+  const ICONS = {
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+    emptyTasks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>'
   };
 
   function uid() {
@@ -25,8 +37,8 @@
   }
 
   function getTodayWeekdayNum() {
-    const jsDay = new Date().getDay(); // 0=Sun..6=Sat
-    return jsDay === 0 ? 7 : jsDay; // 1=Mon..7=Sun
+    const jsDay = new Date().getDay();
+    return jsDay === 0 ? 7 : jsDay;
   }
 
   // 兼容旧版 studyLogs（纯数字）与新版（对象 { total, bySubject }）
@@ -194,7 +206,7 @@
   // 状态
   let state = loadState();
   let selectedDay = 0; // 0 = 全部, 1..7 = 周一..周日
-  let selectedSubjectFilter = null; // null 或 math/english/control/politics/other
+  let selectedSubjectFilter = null;
   let hideDoneOnly = false;
   let activeFocusSubject = 'math';
   let activeFocusTaskTitle = '';
@@ -251,20 +263,62 @@
     };
   });
 
-  // 倒计时
-  function renderCountdown() {
+  // 倒计时 + 连续打卡天数（Streak）
+  function hasTodayActivity() {
+    const todayLog = normalizeDayLog(state.studyLogs[todayStr(0)]);
+    if (todayLog.total > 0) return true;
+    const todayNum = getTodayWeekdayNum();
+    return state.weeks.some(w => w.tasks.some(t => Number(t.day) === todayNum && t.done));
+  }
+
+  function calcStreakDays() {
+    let streak = 0;
+    const activeToday = hasTodayActivity();
+    if (activeToday) streak += 1;
+    for (let i = -1; i >= -365; i--) {
+      const log = normalizeDayLog(state.studyLogs[todayStr(i)]);
+      if (log.total > 0) streak += 1;
+      else break;
+    }
+    return { streak, activeToday };
+  }
+
+  function renderCountdownAndStreak() {
     const diffMs = EXAM_DATE - new Date();
     const days = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-    document.getElementById('countdownBadge').textContent = `距 28 考研初试还有 ${days} 天`;
+    document.getElementById('countdownBadge').textContent = `距 28 初试 ${days} 天`;
+
+    const { streak, activeToday } = calcStreakDays();
+    const badge = document.getElementById('streakBadge');
+    const textEl = document.getElementById('streakBadgeText');
+    badge.classList.toggle('lit', activeToday || streak > 0);
+    if (streak > 0) {
+      textEl.textContent = `连续 ${streak} 天`;
+    } else {
+      textEl.textContent = '今日待破冰';
+    }
+  }
+
+  // 动态激励微文案
+  function getMotivationCopy(pct, done, total) {
+    if (total === 0) return '给本周添加第一条学习任务，开启高效的一天。';
+    if (pct === 100) return '本周任务全部清零！状态拉满，记得奖励自己好好休息。';
+    if (pct >= 70) return `已完成 ${done}/${total} 项，冲刺收尾，距离本周满贯只差一步！`;
+    const hour = new Date().getHours();
+    if (hour < 12) return '上午大脑最清醒，优先啃下数学二硬骨头与核心例题！';
+    if (hour < 18) return '下午稳步推进英语二词句与程鹏自控原理，保持节奏。';
+    return '晚间重点复盘当天错题与单词巩固，睡前再过一遍更扎实。';
   }
 
   // 主题与系统状态栏颜色同步
   function applyTheme() {
     const isDark = state.theme === 'dark';
     document.body.classList.toggle('dark', isDark);
-    document.getElementById('themeToggleBtn').textContent = isDark ? '☀️' : '🌙';
+    const btn = document.getElementById('themeToggleBtn');
+    btn.innerHTML = isDark ? ICONS.sun : ICONS.moon;
+    btn.setAttribute('aria-label', isDark ? '切换为浅色模式' : '切换为深色模式');
     const metaTheme = document.getElementById('themeColorMeta');
-    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#1e293b' : '#ffffff');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#131C31' : '#F3F5FA');
   }
 
   // ========== 周计划渲染 ==========
@@ -303,8 +357,10 @@
     document.getElementById('weekHoursSummary').textContent = `本周计划 ${totalHours.toFixed(1)}h · 已完成 ${doneHours.toFixed(1)}h`;
     document.getElementById('weekProgressPct').textContent = `${pct}%`;
     document.getElementById('weekProgressCount').textContent = `${done}/${total}`;
-    const offset = RING_CIRCUMFERENCE * (1 - pct / 100);
-    document.getElementById('weekRingFg').style.strokeDashoffset = String(offset);
+    const ringEl = document.getElementById('weekRingFg');
+    ringEl.style.strokeDashoffset = String(WEEK_RING_CIRC * (1 - pct / 100));
+    ringEl.classList.toggle('complete', pct === 100 && total > 0);
+    document.getElementById('motivationText').textContent = getMotivationCopy(pct, done, total);
 
     // 可点击学科筛选胶囊
     const chipWrap = document.getElementById('subjectSummaryChips');
@@ -316,7 +372,8 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `subject-chip ${meta.cls}` + (selectedSubjectFilter === key ? ' selected' : '');
-      btn.textContent = `${meta.name} ${doneCnt}/${items.length}`;
+      btn.setAttribute('aria-pressed', String(selectedSubjectFilter === key));
+      btn.innerHTML = `<span class="chip-dot" aria-hidden="true"></span><span>${meta.name} ${doneCnt}/${items.length}</span>`;
       btn.onclick = () => {
         selectedSubjectFilter = selectedSubjectFilter === key ? null : key;
         renderPlan();
@@ -327,10 +384,11 @@
     // 快捷筛选按钮状态
     const hideBtn = document.getElementById('hideDoneToggleBtn');
     hideBtn.classList.toggle('active', hideDoneOnly);
+    hideBtn.setAttribute('aria-pressed', String(hideDoneOnly));
     const clearSubjBtn = document.getElementById('clearSubjectFilterBtn');
     if (selectedSubjectFilter) {
-      clearSubjBtn.style.display = 'inline-block';
-      clearSubjBtn.textContent = `仅看 ${SUBJECT_META[selectedSubjectFilter].name} ✕`;
+      clearSubjBtn.style.display = 'inline-flex';
+      clearSubjBtn.textContent = `仅看 ${SUBJECT_META[selectedSubjectFilter].name} ×`;
     } else {
       clearSubjBtn.style.display = 'none';
     }
@@ -342,7 +400,7 @@
       const btn = document.createElement('button');
       const isToday = idx === todayWeekday;
       btn.className = 'day-btn' + (selectedDay === idx ? ' active' : '') + (isToday ? ' is-today' : '');
-      btn.innerHTML = isToday ? `${label}<span class="today-dot">今</span>` : label;
+      btn.innerHTML = isToday ? `<span>${label}</span><span class="today-pill">今</span>` : `<span>${label}</span>`;
       btn.onclick = () => {
         selectedDay = idx;
         renderPlan();
@@ -359,7 +417,10 @@
     if (hideDoneOnly) filtered = filtered.filter(t => !t.done);
 
     if (!filtered.length) {
-      listEl.innerHTML = `<div class="empty-state">${hideDoneOnly ? '太棒了，当前筛选下没有未完成任务！' : '这一天还没有安排任务，点右下角「＋」实时添加！'}</div>`;
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = `${ICONS.emptyTasks}<span>${hideDoneOnly ? '太棒了，当前筛选下没有未完成任务！' : '这一天还没有安排任务，点右下角「+」实时添加！'}</span>`;
+      listEl.appendChild(empty);
     } else {
       const groups = {};
       filtered.forEach(t => {
@@ -386,11 +447,23 @@
           checkWrap.type = 'button';
           checkWrap.className = 'task-check-wrap';
           checkWrap.setAttribute('aria-label', task.done ? '取消完成' : '标记完成');
-          checkWrap.innerHTML = `<span class="task-check-box">${task.done ? '✓' : ''}</span>`;
+          checkWrap.setAttribute('aria-pressed', String(task.done));
+          checkWrap.innerHTML = `<span class="task-check-box">${ICONS.check}</span>`;
           checkWrap.onclick = () => {
+            const wasAllDone = week.tasks.length > 0 && week.tasks.every(t => t.done);
             task.done = !task.done;
+            if (task.done && navigator.vibrate) navigator.vibrate(10);
             saveState();
+            renderCountdownAndStreak();
             renderPlan();
+            const isNowAllDone = week.tasks.length > 0 && week.tasks.every(t => t.done);
+            if (!wasAllDone && isNowAllDone) {
+              const pCard = document.getElementById('weekProgressCard');
+              pCard.classList.remove('celebrate');
+              void pCard.offsetWidth;
+              pCard.classList.add('celebrate');
+              showToast('太强了！本周所有任务已 100% 达成！');
+            }
           };
 
           const body = document.createElement('div');
@@ -409,7 +482,8 @@
           focusBtn.type = 'button';
           focusBtn.className = 'task-focus-btn';
           focusBtn.title = '去专注计时';
-          focusBtn.textContent = '▶';
+          focusBtn.setAttribute('aria-label', `开始专注：${task.text}`);
+          focusBtn.innerHTML = ICONS.play;
           focusBtn.onclick = () => launchFocusFromTask(task);
 
           card.appendChild(checkWrap);
@@ -588,10 +662,10 @@
     document.getElementById('reviewSavedHint').textContent = '已自动保存';
   });
 
-  // ========== 专注计时器（时间戳防锁屏飘移 + 分科统计） ==========
+  // ========== 专注计时器（时间戳防锁屏飘移 + 216px 心流圆环） ==========
   let timerMins = 45;
-  let accumulatedSec = 0; // 已累计的暂停前秒数
-  let runStartMs = null;  // 当前段开始时间戳
+  let accumulatedSec = 0;
+  let runStartMs = null;
   let timerRunning = false;
   let timerInterval = null;
 
@@ -614,12 +688,35 @@
     });
   }
 
+  function setStartBtnUI(running, paused) {
+    const btn = document.getElementById('timerStartBtn');
+    const card = document.getElementById('timerCard');
+    const statusPill = document.getElementById('timerStatusPill');
+    card.classList.toggle('running', running);
+
+    if (running) {
+      btn.innerHTML = `${ICONS.pause}<span>暂停</span>`;
+      statusPill.textContent = '心流专注中 · 锁屏不断连';
+    } else if (paused) {
+      btn.innerHTML = `${ICONS.play}<span>继续专注</span>`;
+      statusPill.textContent = '已暂停';
+    } else {
+      btn.innerHTML = `${ICONS.play}<span>开始专注</span>`;
+      statusPill.textContent = activeFocusTaskTitle ? '已锁定目标任务' : '准备开始专注';
+    }
+  }
+
   function syncTimerTick() {
     const elapsed = getElapsedSecondsNow();
+    const ringEl = document.getElementById('focusRingFg');
+
     if (timerMins === 0) {
       document.getElementById('timerDisplay').textContent = formatMMSS(elapsed);
+      const progress = (elapsed % 3600) / 3600;
+      ringEl.style.strokeDashoffset = String(FOCUS_RING_CIRC * (1 - progress));
       return;
     }
+
     const targetSec = timerMins * 60;
     const remain = targetSec - elapsed;
     if (remain <= 0) {
@@ -627,12 +724,17 @@
       timerRunning = false;
       runStartMs = null;
       accumulatedSec = 0;
-      document.getElementById('timerStartBtn').textContent = '开始专注';
+      setStartBtnUI(false, false);
       document.getElementById('timerDisplay').textContent = formatMMSS(targetSec);
+      ringEl.style.strokeDashoffset = '0';
+      if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
       addStudyMinutes(timerMins, activeFocusSubject);
       return;
     }
+
     document.getElementById('timerDisplay').textContent = formatMMSS(remain);
+    const ratio = remain / targetSec;
+    ringEl.style.strokeDashoffset = String(FOCUS_RING_CIRC * (1 - ratio));
   }
 
   function addStudyMinutes(mins, subject = activeFocusSubject) {
@@ -643,6 +745,7 @@
     dayLog.bySubject[subject] = (dayLog.bySubject[subject] || 0) + mins;
     state.studyLogs[key] = dayLog;
     saveState();
+    renderCountdownAndStreak();
     renderFocusStats();
     const sName = (SUBJECT_META[subject] || SUBJECT_META.other).name;
     showToast(`已为「${sName}」记录 ${mins} 分钟！`);
@@ -660,23 +763,23 @@
       timerMins = Number(chip.dataset.mins);
       accumulatedSec = 0;
       runStartMs = null;
+      setStartBtnUI(false, false);
       syncTimerTick();
     };
   });
 
   document.getElementById('timerStartBtn').onclick = () => {
-    const btn = document.getElementById('timerStartBtn');
     if (timerRunning) {
       accumulatedSec = getElapsedSecondsNow();
       runStartMs = null;
       clearInterval(timerInterval);
       timerRunning = false;
-      btn.textContent = '继续专注';
+      setStartBtnUI(false, true);
       return;
     }
     timerRunning = true;
     runStartMs = Date.now();
-    btn.textContent = '暂停';
+    setStartBtnUI(true, false);
     syncTimerTick();
     timerInterval = setInterval(syncTimerTick, 500);
   };
@@ -686,7 +789,7 @@
     timerRunning = false;
     runStartMs = null;
     accumulatedSec = 0;
-    document.getElementById('timerStartBtn').textContent = '开始专注';
+    setStartBtnUI(false, false);
     syncTimerTick();
   };
 
@@ -719,7 +822,7 @@
 
   function renderFocusStats() {
     const goalHrs = Number(state.dailyGoalHours) || 7;
-    document.getElementById('todayGoalTag').textContent = `目标 ${goalHrs.toFixed(1)}h ✎`;
+    document.getElementById('todayGoalTag').textContent = `目标 ${goalHrs.toFixed(1)}h · 点击调整`;
 
     const todayLog = normalizeDayLog(state.studyLogs[todayStr(0)]);
     const hrs = todayLog.total / 60;
@@ -743,27 +846,27 @@
 
         const leg = document.createElement('span');
         leg.className = 'legend-item';
-        leg.innerHTML = `<span class="legend-dot ${meta.seg}"></span>${meta.name} ${(mins / 60).toFixed(1)}h`;
+        leg.innerHTML = `<span class="legend-dot ${meta.seg}" aria-hidden="true"></span>${meta.name} ${(mins / 60).toFixed(1)}h`;
         distLegend.appendChild(leg);
       });
     } else {
       distLegend.innerHTML = '<span>今日尚无专注记录，选个科目开始第一段计时吧！</span>';
     }
 
-    // 近 7 天柱状图
+    // 近 7 天柱状图（今日柱高亮）
     const chart = document.getElementById('weeklyChart');
     chart.innerHTML = '';
     const daysData = [];
     for (let i = -6; i <= 0; i++) {
       const k = todayStr(i);
       const val = normalizeDayLog(state.studyLogs[k]).total / 60;
-      daysData.push({ label: k.slice(5), hrs: val });
+      daysData.push({ label: i === 0 ? '今天' : k.slice(5), hrs: val, isToday: i === 0 });
     }
     const maxHrs = Math.max(goalHrs, ...daysData.map(d => d.hrs));
     daysData.forEach(d => {
       const col = document.createElement('div');
-      col.className = 'bar-col';
-      const hPct = Math.max(4, Math.round((d.hrs / maxHrs) * 100));
+      col.className = 'bar-col' + (d.isToday ? ' is-today' : '');
+      const hPct = Math.max(5, Math.round((d.hrs / maxHrs) * 100));
       col.innerHTML = `
         <span class="bar-val">${d.hrs > 0 ? d.hrs.toFixed(1) : ''}</span>
         <div class="bar-rect" style="height:${hPct}%"></div>
@@ -793,7 +896,6 @@
   }
 
   function renderQuiz() {
-    // 成绩档案（安全文本渲染 + 可删除）
     const scoreList = document.getElementById('scoreList');
     if (!state.scores.length) {
       scoreList.innerHTML = `<div class="empty-state">还没有周测记录，周日上午自测完点下方「一键入档」即可！</div>`;
@@ -848,7 +950,6 @@
       });
     }
 
-    // 互动题目卡片
     const quizEl = document.getElementById('quizContainer');
     quizEl.innerHTML = '';
     WEEK1_QUIZ.forEach(item => {
@@ -886,7 +987,7 @@
       const rightBtn = document.createElement('button');
       rightBtn.type = 'button';
       rightBtn.className = 'grade-btn' + (mark === 'right' ? ' active-right' : '');
-      rightBtn.textContent = `✅ 做对 +${item.points}`;
+      rightBtn.innerHTML = `${ICONS.check}<span>做对 +${item.points}</span>`;
       rightBtn.onclick = () => {
         state.quizMarks[item.id] = mark === 'right' ? null : 'right';
         saveState();
@@ -896,7 +997,7 @@
       const wrongBtn = document.createElement('button');
       wrongBtn.type = 'button';
       wrongBtn.className = 'grade-btn' + (mark === 'wrong' ? ' active-wrong' : '');
-      wrongBtn.textContent = '❌ 做错';
+      wrongBtn.innerHTML = `${ICONS.x}<span>做错</span>`;
       wrongBtn.onclick = () => {
         state.quizMarks[item.id] = mark === 'wrong' ? null : 'wrong';
         saveState();
@@ -927,7 +1028,7 @@
 
   document.getElementById('saveQuizScoreBtn').onclick = () => {
     const s = calcQuizScores();
-    const wrongNums = WEEK1_QUIZ.filter(q => state.quizMarks[q.id] === 'wrong').map((q, idx) => q.q.split('.')[0]);
+    const wrongNums = WEEK1_QUIZ.filter(q => state.quizMarks[q.id] === 'wrong').map(q => q.q.split('.')[0]);
     document.getElementById('scoreTitleInput').value = '第 01 周达标测验';
     document.getElementById('scoreMathInput').value = s.math;
     document.getElementById('scoreEngInput').value = s.english;
@@ -970,7 +1071,8 @@
       const checkWrap = document.createElement('button');
       checkWrap.type = 'button';
       checkWrap.className = 'task-check-wrap';
-      checkWrap.innerHTML = `<span class="task-check-box">${b.bought ? '✓' : ''}</span>`;
+      checkWrap.setAttribute('aria-label', b.bought ? '取消已购标记' : '标记已购');
+      checkWrap.innerHTML = `<span class="task-check-box">${ICONS.check}</span>`;
       checkWrap.onclick = () => {
         b.bought = !b.bought;
         saveState();
@@ -1172,11 +1274,12 @@
 
   function renderAll() {
     applyTheme();
-    renderCountdown();
+    renderCountdownAndStreak();
     renderPlan();
     renderFocusStats();
     renderQuiz();
     renderBooks();
+    setStartBtnUI(timerRunning, !timerRunning && accumulatedSec > 0);
     syncTimerTick();
   }
 

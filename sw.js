@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ky28-study-app-v2';
+const CACHE_NAME = 'ky28-study-app-v3';
 const ASSETS = [
   './',
   './index.html',

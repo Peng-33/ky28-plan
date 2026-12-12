@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#ffffff" id="themeColorMeta" />
+  <meta name="theme-color" content="#F3F5FA" id="themeColorMeta" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="28研计划" />
@@ -18,13 +18,40 @@
   <div class="app-shell">
     <!-- 顶部栏 -->
     <header class="top-bar">
-      <div class="top-bar-left">
-        <div class="brand-title">28考研 · 长理AI</div>
-        <div class="countdown-badge" id="countdownBadge">距初试计算中...</div>
+      <div class="top-bar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        </div>
+        <div class="top-bar-titles">
+          <div class="brand-title">28考研 · 长理AI</div>
+          <div class="top-badges-row">
+            <span class="countdown-badge" id="countdownBadge">距初试计算中</span>
+            <span class="streak-badge" id="streakBadge">
+              <svg class="inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
+              </svg>
+              <span id="streakBadgeText">今日待破冰</span>
+            </span>
+          </div>
+        </div>
       </div>
       <div class="top-bar-actions">
-        <button class="icon-btn" id="themeToggleBtn" title="切换深色/浅色" aria-label="切换主题">🌙</button>
-        <button class="icon-btn" id="quickSyncBtn" title="跨设备同步" aria-label="跨设备同步">🔄</button>
+        <button class="icon-btn" id="themeToggleBtn" title="切换深色/浅色" aria-label="切换深色模式">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="quickSyncBtn" title="跨设备同步" aria-label="跨设备同步">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -35,24 +62,38 @@
         <!-- 周选择器 -->
         <div class="week-strip-wrap">
           <div class="week-strip" id="weekStrip"></div>
-          <button class="add-week-btn" id="addWeekBtn">+ 新周</button>
+          <button class="add-week-btn" id="addWeekBtn">
+            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M5 12h14"/><path d="M12 5v14"/>
+            </svg>
+            <span>新周</span>
+          </button>
         </div>
 
-        <!-- 本周进度总览卡片（SVG 环形进度条 + 可点击学科筛选） -->
-        <div class="card progress-card">
+        <!-- Bento 主进度总览卡片 -->
+        <div class="card progress-card" id="weekProgressCard">
           <div class="progress-header">
             <div class="progress-info">
               <div class="week-title-row">
                 <h2 id="currentWeekTitle">第 1 周</h2>
-                <button class="text-btn" id="editWeekMetaBtn">管理</button>
+                <button class="chip-action-btn" id="editWeekMetaBtn" aria-label="管理当前周计划">
+                  <svg class="btn-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/>
+                    <line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/>
+                    <line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/>
+                    <line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/>
+                    <line x1="16" x2="16" y1="18" y2="22"/>
+                  </svg>
+                  <span>管理</span>
+                </button>
               </div>
               <p class="week-subtitle" id="currentWeekSubtitle">启动适应 + 工具打底</p>
               <div class="week-hours-summary" id="weekHoursSummary">本周计划 0.0h · 已完成 0.0h</div>
             </div>
             <div class="ring-wrap" aria-label="本周完成率">
-              <svg class="progress-ring" viewBox="0 0 68 68">
-                <circle class="ring-bg" cx="34" cy="34" r="28"></circle>
-                <circle class="ring-fg" id="weekRingFg" cx="34" cy="34" r="28"></circle>
+              <svg class="progress-ring" viewBox="0 0 76 76">
+                <circle class="ring-bg" cx="38" cy="38" r="31"></circle>
+                <circle class="ring-fg" id="weekRingFg" cx="38" cy="38" r="31"></circle>
               </svg>
               <div class="ring-center">
                 <span class="progress-pct" id="weekProgressPct">0%</span>
@@ -60,6 +101,14 @@
               </div>
             </div>
           </div>
+
+          <div class="motivation-strip">
+            <svg class="motivation-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+            </svg>
+            <span id="motivationText">今日稳步推进，把每一步计算和单词落到实处。</span>
+          </div>
+
           <div class="subject-chips" id="subjectSummaryChips" title="点击学科标签可筛选任务"></div>
         </div>
 
@@ -67,8 +116,13 @@
         <div class="filter-toolbar">
           <div class="day-filter-bar" id="dayFilterBar"></div>
           <div class="quick-filter-row">
-            <button class="filter-toggle-btn" id="hideDoneToggleBtn">仅看未完成</button>
-            <button class="filter-clear-btn" id="clearSubjectFilterBtn" style="display:none;">清除学科筛选 ✕</button>
+            <button class="filter-toggle-btn" id="hideDoneToggleBtn" aria-pressed="false">
+              <svg class="btn-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+              </svg>
+              <span>仅看未完成</span>
+            </button>
+            <button class="filter-clear-btn" id="clearSubjectFilterBtn" style="display:none;">清除学科筛选</button>
           </div>
         </div>
 
@@ -78,16 +132,21 @@
         <!-- 本周复盘 -->
         <div class="card review-card">
           <div class="card-header-row">
-            <h3>本周复盘笔记</h3>
+            <div class="card-title-with-icon">
+              <svg class="section-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>
+              </svg>
+              <h3>本周复盘笔记</h3>
+            </div>
             <span class="saved-hint" id="reviewSavedHint">自动保存</span>
           </div>
           <textarea id="weekReviewInput" rows="3" placeholder="记录本周最大收获、卡壳的知识点，以及下周需要调整的地方..."></textarea>
         </div>
       </section>
 
-      <!-- TAB 2: 专注计时 -->
+      <!-- TAB 2: 专注计时（心流专注舱） -->
       <section class="tab-view" id="view-focus">
-        <div class="card timer-card">
+        <div class="card timer-card" id="timerCard">
           <div class="active-focus-banner" id="activeFocusBanner" style="display:none;">
             <span id="activeFocusTaskText"></span>
             <button class="text-btn" id="clearFocusTaskBtn">清除</button>
@@ -100,8 +159,26 @@
             <button class="pill-btn" data-subject="politics">政治</button>
           </div>
 
-          <div class="timer-display" id="timerDisplay">45:00</div>
-          <div class="timer-sub-hint" id="timerSubHint">支持锁屏后台准确计时</div>
+          <!-- 216px SVG 心流动态圆环计时表盘 -->
+          <div class="focus-cockpit">
+            <div class="focus-ring-wrap">
+              <svg class="focus-ring-svg" viewBox="0 0 216 216" aria-hidden="true">
+                <defs>
+                  <linearGradient id="focusGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#4F46E5"/>
+                    <stop offset="100%" stop-color="#10B981"/>
+                  </linearGradient>
+                </defs>
+                <circle class="focus-ring-track" cx="108" cy="108" r="94"></circle>
+                <circle class="focus-ring-progress" id="focusRingFg" cx="108" cy="108" r="94"></circle>
+              </svg>
+              <div class="focus-ring-center">
+                <div class="timer-status-pill" id="timerStatusPill">准备开始专注</div>
+                <div class="timer-display" id="timerDisplay">45:00</div>
+                <div class="timer-sub-hint" id="timerSubHint">锁屏后台依然精准计时</div>
+              </div>
+            </div>
+          </div>
 
           <div class="timer-mode-row">
             <button class="mode-chip" data-mins="25">25分钟</button>
@@ -111,16 +188,31 @@
           </div>
 
           <div class="timer-controls">
-            <button class="primary-btn" id="timerStartBtn">开始专注</button>
-            <button class="secondary-btn" id="timerResetBtn">重置</button>
-            <button class="secondary-btn" id="timerSaveBtn">计入今日</button>
+            <button class="primary-btn icon-label-btn" id="timerStartBtn">
+              <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <polygon points="6 3 20 12 6 21 6 3"/>
+              </svg>
+              <span>开始专注</span>
+            </button>
+            <button class="secondary-btn icon-label-btn" id="timerResetBtn">
+              <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+              </svg>
+              <span>重置</span>
+            </button>
+            <button class="secondary-btn icon-label-btn" id="timerSaveBtn">
+              <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>
+              </svg>
+              <span>计入今日</span>
+            </button>
           </div>
         </div>
 
         <div class="card">
           <div class="card-header-row">
             <h3>今日学习时长</h3>
-            <button class="goal-tag goal-btn" id="todayGoalTag" title="点击修改每日目标">目标 7.0h ✎</button>
+            <button class="goal-tag goal-btn" id="todayGoalTag" title="点击修改每日目标">目标 7.0h</button>
           </div>
           <div class="today-hours-big" id="todayHoursBig">0.0 小时</div>
           <div class="progress-bar-bg">
@@ -209,7 +301,7 @@
           <h3>添加到手机桌面（像原生 App 一样用）</h3>
           <ul class="guide-list">
             <li><strong>iPhone (Safari)</strong>：用 Safari 打开本页 → 点底部「分享」按钮 → 选择「添加到主屏幕」。</li>
-            <li><strong>Pixel (Chrome)</strong>：用 Chrome 打开本页 → 点右上角「⋮」菜单 → 选择「添加到主屏幕 / 安装应用」。</li>
+            <li><strong>Pixel (Chrome)</strong>：用 Chrome 打开本页 → 点右上角菜单 → 选择「添加到主屏幕 / 安装应用」。</li>
           </ul>
           <button class="danger-text-btn" id="resetAllBtn">恢复初始默认计划（慎点）</button>
         </div>
@@ -217,24 +309,45 @@
     </main>
 
     <!-- 悬浮新增任务按钮（仅在周计划页显示） -->
-    <button class="fab-btn" id="fabAddTask" aria-label="新增任务">＋</button>
+    <button class="fab-btn" id="fabAddTask" aria-label="新增任务">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M5 12h14"/><path d="M12 5v14"/>
+      </svg>
+    </button>
 
     <!-- 底部导航栏 -->
-    <nav class="bottom-nav">
+    <nav class="bottom-nav" aria-label="主导航">
       <button class="nav-item active" data-tab="plan">
-        <span class="nav-icon">📅</span>
+        <span class="nav-pill" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>
+          </svg>
+        </span>
         <span class="nav-label">周计划</span>
       </button>
       <button class="nav-item" data-tab="focus">
-        <span class="nav-icon">⏱️</span>
+        <span class="nav-pill" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>
+          </svg>
+        </span>
         <span class="nav-label">专注</span>
       </button>
       <button class="nav-item" data-tab="quiz">
-        <span class="nav-icon">📝</span>
+        <span class="nav-pill" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>
+          </svg>
+        </span>
         <span class="nav-label">测验</span>
       </button>
       <button class="nav-item" data-tab="tools">
-        <span class="nav-icon">📚</span>
+        <span class="nav-pill" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/>
+            <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>
+          </svg>
+        </span>
         <span class="nav-label">清单/同步</span>
       </button>
     </nav>
@@ -242,15 +355,19 @@
 
   <!-- 弹窗 1：新增/编辑任务 -->
   <div class="modal-backdrop" id="taskModal">
-    <div class="modal-sheet">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
       <div class="modal-header">
         <h3 id="taskModalTitle">新增任务</h3>
-        <button class="icon-btn" data-close-modal="taskModal">✕</button>
+        <button class="icon-btn" data-close-modal="taskModal" aria-label="关闭弹窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
       </div>
       <form id="taskForm">
         <input type="hidden" id="taskIdInput" />
         <div class="form-group">
-          <label>科目</label>
+          <label for="taskSubjectInput">科目</label>
           <select id="taskSubjectInput">
             <option value="math">数学二（蓝开）</option>
             <option value="english">英语二（闪过/句句真研）</option>
@@ -261,7 +378,7 @@
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label>安排在星期几</label>
+            <label for="taskDayInput">安排在星期几</label>
             <select id="taskDayInput">
               <option value="1">周一</option>
               <option value="2">周二</option>
@@ -273,12 +390,12 @@
             </select>
           </div>
           <div class="form-group">
-            <label>预计时长（小时）</label>
+            <label for="taskHoursInput">预计时长（小时）</label>
             <input type="number" id="taskHoursInput" step="0.5" min="0.5" max="12" value="1.5" />
           </div>
         </div>
         <div class="form-group">
-          <label>具体任务内容</label>
+          <label for="taskTextInput">具体任务内容</label>
           <textarea id="taskTextInput" rows="3" required placeholder="例如：张宇第2讲等价无穷小 + 刷《300题》15道"></textarea>
         </div>
         <div class="modal-actions">
@@ -292,19 +409,23 @@
 
   <!-- 弹窗 2：周管理（新建/编辑/复制模板/删除周） -->
   <div class="modal-backdrop" id="weekModal">
-    <div class="modal-sheet">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="weekModalTitle">
       <div class="modal-header">
         <h3 id="weekModalTitle">管理周计划</h3>
-        <button class="icon-btn" data-close-modal="weekModal">✕</button>
+        <button class="icon-btn" data-close-modal="weekModal" aria-label="关闭弹窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
       </div>
       <form id="weekForm">
         <input type="hidden" id="weekModeInput" value="edit" />
         <div class="form-group">
-          <label>周名称</label>
+          <label for="weekTitleInput">周名称</label>
           <input type="text" id="weekTitleInput" required placeholder="例如：第 5 周" />
         </div>
         <div class="form-group">
-          <label>本周核心目标 / 日期说明</label>
+          <label for="weekSubtitleInput">本周核心目标 / 日期说明</label>
           <input type="text" id="weekSubtitleInput" placeholder="例如：01.11–01.17 · 不定积分 + 根轨迹" />
         </div>
         <div class="form-group" id="weekCloneRow" style="display:none;">
@@ -323,19 +444,23 @@
 
   <!-- 弹窗 3：资料清单新增/编辑 -->
   <div class="modal-backdrop" id="bookModal">
-    <div class="modal-sheet">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle">
       <div class="modal-header">
         <h3 id="bookModalTitle">添加资料</h3>
-        <button class="icon-btn" data-close-modal="bookModal">✕</button>
+        <button class="icon-btn" data-close-modal="bookModal" aria-label="关闭弹窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
       </div>
       <form id="bookForm">
         <input type="hidden" id="bookIdInput" />
         <div class="form-group">
-          <label>资料 / 网课名称</label>
+          <label for="bookNameInput">资料 / 网课名称</label>
           <input type="text" id="bookNameInput" required placeholder="例如：张宇《高等数学18讲》" />
         </div>
         <div class="form-group">
-          <label>购买阶段 / 备注</label>
+          <label for="bookStageInput">购买阶段 / 备注</label>
           <input type="text" id="bookStageInput" placeholder="例如：暑假强化阶段购买" />
         </div>
         <div class="modal-actions">
@@ -348,32 +473,36 @@
 
   <!-- 弹窗 4：记录周测成绩 -->
   <div class="modal-backdrop" id="scoreModal">
-    <div class="modal-sheet">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="scoreModalTitle">
       <div class="modal-header">
-        <h3>记录周测成绩</h3>
-        <button class="icon-btn" data-close-modal="scoreModal">✕</button>
+        <h3 id="scoreModalTitle">记录周测成绩</h3>
+        <button class="icon-btn" data-close-modal="scoreModal" aria-label="关闭弹窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
       </div>
       <form id="scoreForm">
         <div class="form-group">
-          <label>测验名称</label>
+          <label for="scoreTitleInput">测验名称</label>
           <input type="text" id="scoreTitleInput" required placeholder="例如：第 01 周达标测验" />
         </div>
         <div class="form-row-3">
           <div class="form-group">
-            <label>数学(/50)</label>
+            <label for="scoreMathInput">数学(/50)</label>
             <input type="number" id="scoreMathInput" min="0" max="150" value="0" required />
           </div>
           <div class="form-group">
-            <label>英语(/20)</label>
+            <label for="scoreEngInput">英语(/20)</label>
             <input type="number" id="scoreEngInput" min="0" max="100" value="0" required />
           </div>
           <div class="form-group">
-            <label>自控(/30)</label>
+            <label for="scoreCtrlInput">自控(/30)</label>
             <input type="number" id="scoreCtrlInput" min="0" max="150" value="0" required />
           </div>
         </div>
         <div class="form-group">
-          <label>错题备忘</label>
+          <label for="scoreNoteInput">错题备忘</label>
           <textarea id="scoreNoteInput" rows="2" placeholder="记下本次丢分的知识点，方便下周重点补漏"></textarea>
         </div>
         <button type="submit" class="primary-btn full-width">保存成绩</button>
@@ -383,10 +512,14 @@
 
   <!-- 弹窗 5：跨设备同步码（大文本框防截断） -->
   <div class="modal-backdrop" id="syncModal">
-    <div class="modal-sheet">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
       <div class="modal-header">
         <h3 id="syncModalTitle">跨设备同步码</h3>
-        <button class="icon-btn" data-close-modal="syncModal">✕</button>
+        <button class="icon-btn" data-close-modal="syncModal" aria-label="关闭弹窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
       </div>
       <p class="muted-text" id="syncModalDesc"></p>
       <div class="form-group">
@@ -399,7 +532,7 @@
   </div>
 
   <!-- Toast 轻提示 -->
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="./app.js"></script>
 </body>
