@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#3B5BDB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="28考研周计划" />
+  <title>28考研 · 长理AI周计划助手</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部栏 -->
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <div class="brand-title">28考研 · 长理AI</div>
+        <div class="countdown-badge" id="countdownBadge">距初试计算中...</div>
+      </div>
+      <div class="top-bar-actions">
+        <button class="icon-btn" id="themeToggleBtn" title="切换深色/浅色" aria-label="切换主题">🌙</button>
+        <button class="icon-btn" id="quickSyncBtn" title="跨设备同步" aria-label="跨设备同步">🔄</button>
+      </div>
+    </header>
+
+    <!-- 主内容区域 -->
+    <main class="main-content">
+      <!-- TAB 1: 周计划 -->
+      <section class="tab-view active" id="view-plan">
+        <!-- 周选择器 -->
+        <div class="week-strip-wrap">
+          <div class="week-strip" id="weekStrip"></div>
+          <button class="add-week-btn" id="addWeekBtn">+ 新周</button>
+        </div>
+
+        <!-- 本周进度总览卡片 -->
+        <div class="card progress-card">
+          <div class="progress-header">
+            <div>
+              <div class="week-title-row">
+                <h2 id="currentWeekTitle">第 1 周</h2>
+                <button class="text-btn" id="editWeekMetaBtn">编辑</button>
+              </div>
+              <p class="week-subtitle" id="currentWeekSubtitle">启动适应 + 工具打底</p>
+            </div>
+            <div class="progress-ring-box">
+              <span class="progress-pct" id="weekProgressPct">0%</span>
+              <span class="progress-count" id="weekProgressCount">0/0</span>
+            </div>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="weekProgressBar"></div>
+          </div>
+          <div class="subject-chips" id="subjectSummaryChips"></div>
+        </div>
+
+        <!-- 星期筛选 -->
+        <div class="day-filter-bar" id="dayFilterBar"></div>
+
+        <!-- 任务列表 -->
+        <div class="task-list" id="taskList"></div>
+
+        <!-- 本周复盘 -->
+        <div class="card review-card">
+          <div class="card-header-row">
+            <h3>本周复盘笔记</h3>
+            <span class="saved-hint" id="reviewSavedHint">自动保存</span>
+          </div>
+          <textarea id="weekReviewInput" rows="3" placeholder="记录本周最大收获、卡壳的知识点，以及下周需要调整的地方..."></textarea>
+        </div>
+      </section>
+
+      <!-- TAB 2: 专注计时 -->
+      <section class="tab-view" id="view-focus">
+        <div class="card timer-card">
+          <div class="timer-subject-row" id="timerSubjectRow">
+            <button class="pill-btn active" data-subject="math">数学二</button>
+            <button class="pill-btn" data-subject="english">英语二</button>
+            <button class="pill-btn" data-subject="control">自控原理</button>
+            <button class="pill-btn" data-subject="politics">政治</button>
+          </div>
+
+          <div class="timer-display" id="timerDisplay">45:00</div>
+          <div class="timer-mode-row">
+            <button class="mode-chip" data-mins="25">25分钟</button>
+            <button class="mode-chip active" data-mins="45">45分钟</button>
+            <button class="mode-chip" data-mins="60">60分钟</button>
+            <button class="mode-chip" data-mins="0">正向计时</button>
+          </div>
+
+          <div class="timer-controls">
+            <button class="primary-btn" id="timerStartBtn">开始专注</button>
+            <button class="secondary-btn" id="timerResetBtn">重置</button>
+            <button class="secondary-btn" id="timerSaveBtn">计入今日</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h3>今日学习时长</h3>
+            <span class="goal-tag" id="todayGoalTag">目标 7.0h</span>
+          </div>
+          <div class="today-hours-big" id="todayHoursBig">0.0 小时</div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="todayGoalBar"></div>
+          </div>
+          <div class="quick-log-row">
+            <span>手动补录：</span>
+            <button class="mini-btn" data-add-min="30">+30分</button>
+            <button class="mini-btn" data-add-min="60">+1小时</button>
+            <button class="mini-btn" data-add-min="90">+1.5小时</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>近 7 天学习统计（小时）</h3>
+          <div class="bar-chart" id="weeklyChart"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 每周测验 -->
+      <section class="tab-view" id="view-quiz">
+        <div class="card">
+          <div class="card-header-row">
+            <h3>周测成绩档案</h3>
+            <button class="primary-btn small" id="addScoreBtn">+ 记录成绩</button>
+          </div>
+          <div class="score-list" id="scoreList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h3>第 01 周在线自测（速查版）</h3>
+            <span class="badge-soft">满分100 · 80达标</span>
+          </div>
+          <p class="muted-text">周日上午闭卷做完后，点击每题下方「查看解析」核对并打分。</p>
+          <div class="quiz-container" id="quizContainer"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: 清单与同步 -->
+      <section class="tab-view" id="view-tools">
+        <div class="card">
+          <div class="card-header-row">
+            <h3>备考资料采购清单</h3>
+            <button class="text-btn" id="addBookBtn">+ 添加</button>
+          </div>
+          <div class="book-list" id="bookList"></div>
+        </div>
+
+        <div class="card">
+          <h3>iPhone ↔ Pixel 跨设备同步</h3>
+          <p class="muted-text">本应用数据保存在手机本地（断网也能用）。在两部手机之间同步时，点「复制同步码」发到微信文件传输助手，再在另一部手机粘贴导入即可。</p>
+          <div class="sync-actions">
+            <button class="primary-btn" id="copySyncCodeBtn">复制同步码</button>
+            <button class="secondary-btn" id="pasteSyncCodeBtn">粘贴同步码导入</button>
+          </div>
+          <div class="sync-actions" style="margin-top: 8px;">
+            <button class="secondary-btn" id="exportJsonBtn">导出 JSON 备份</button>
+            <button class="secondary-btn" id="importJsonBtn">导入 JSON 备份</button>
+            <input type="file" id="importFileInput" accept=".json" hidden />
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>添加到手机桌面（像原生 App 一样用）</h3>
+          <ul class="guide-list">
+            <li><strong>iPhone (Safari)</strong>：用 Safari 打开本页 → 点底部「分享」按钮 → 选择「添加到主屏幕」。</li>
+            <li><strong>Pixel (Chrome)</strong>：用 Chrome 打开本页 → 点右上角「⋮」菜单 → 选择「添加到主屏幕 / 安装应用」。</li>
+          </ul>
+          <button class="danger-text-btn" id="resetAllBtn">恢复初始默认计划（慎点）</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 悬浮新增任务按钮（仅在周计划页显示） -->
+    <button class="fab-btn" id="fabAddTask" aria-label="新增任务">＋</button>
+
+    <!-- 底部导航栏 -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="plan">
+        <span class="nav-icon">📅</span>
+        <span class="nav-label">周计划</span>
+      </button>
+      <button class="nav-item" data-tab="focus">
+        <span class="nav-icon">⏱️</span>
+        <span class="nav-label">专注</span>
+      </button>
+      <button class="nav-item" data-tab="quiz">
+        <span class="nav-icon">📝</span>
+        <span class="nav-label">测验</span>
+      </button>
+      <button class="nav-item" data-tab="tools">
+        <span class="nav-icon">📚</span>
+        <span class="nav-label">清单/同步</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 弹窗：新增/编辑任务 -->
+  <div class="modal-backdrop" id="taskModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="taskModalTitle">新增任务</h3>
+        <button class="icon-btn" id="closeTaskModal">✕</button>
+      </div>
+      <form id="taskForm">
+        <input type="hidden" id="taskIdInput" />
+        <div class="form-group">
+          <label>科目</label>
+          <select id="taskSubjectInput">
+            <option value="math">数学二（蓝开）</option>
+            <option value="english">英语二（闪过/句句真研）</option>
+            <option value="control">自动控制原理（程鹏）</option>
+            <option value="politics">思想政治</option>
+            <option value="other">复盘/测验/其他</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>安排在星期几</label>
+            <select id="taskDayInput">
+              <option value="1">周一</option>
+              <option value="2">周二</option>
+              <option value="3">周三</option>
+              <option value="4">周四</option>
+              <option value="5">周五</option>
+              <option value="6">周六</option>
+              <option value="7">周日</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>预计时长（小时）</label>
+            <input type="number" id="taskHoursInput" step="0.5" min="0.5" max="10" value="1.5" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>具体任务内容</label>
+          <textarea id="taskTextInput" rows="3" required placeholder="例如：张宇第2讲等价无穷小 + 刷《300题》15道"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="danger-btn" id="deleteTaskBtn" style="display:none;">删除</button>
+          <button type="submit" class="primary-btn flex-1">保存任务</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：记录周测成绩 -->
+  <div class="modal-backdrop" id="scoreModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>记录周测成绩</h3>
+        <button class="icon-btn" id="closeScoreModal">✕</button>
+      </div>
+      <form id="scoreForm">
+        <div class="form-group">
+          <label>测验名称</label>
+          <input type="text" id="scoreTitleInput" required placeholder="例如：第 01 周达标测验" />
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label>数学(/50)</label>
+            <input type="number" id="scoreMathInput" min="0" max="150" value="0" required />
+          </div>
+          <div class="form-group">
+            <label>英语(/20)</label>
+            <input type="number" id="scoreEngInput" min="0" max="100" value="0" required />
+          </div>
+          <div class="form-group">
+            <label>自控(/30)</label>
+            <input type="number" id="scoreCtrlInput" min="0" max="150" value="0" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>错题备忘</label>
+          <textarea id="scoreNoteInput" rows="2" placeholder="记下本次丢分的知识点，方便下周重点补漏"></textarea>
+        </div>
+        <button type="submit" class="primary-btn full-width">保存成绩</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast 轻提示 -->
+  <div class="toast" id="toast"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
