@@ -1,13 +1,14 @@
 (() => {
   const STORAGE_KEY = 'ky28_cust_ai_study_v1';
   const EXAM_DATE = new Date('2027-12-25T08:30:00');
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 28; // r=28 -> 175.93
   const DAYS = ['全部', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const SUBJECT_META = {
-    math: { name: '数学二', cls: 'subj-math' },
-    english: { name: '英语二', cls: 'subj-english' },
-    control: { name: '自控原理', cls: 'subj-control' },
-    politics: { name: '政治', cls: 'subj-politics' },
-    other: { name: '测验/复盘', cls: 'subj-other' }
+    math: { name: '数学二', cls: 'subj-math', accent: 'accent-math', seg: 'dist-seg-math' },
+    english: { name: '英语二', cls: 'subj-english', accent: 'accent-english', seg: 'dist-seg-english' },
+    control: { name: '自控原理', cls: 'subj-control', accent: 'accent-control', seg: 'dist-seg-control' },
+    politics: { name: '政治', cls: 'subj-politics', accent: 'accent-politics', seg: 'dist-seg-politics' },
+    other: { name: '测验/复盘', cls: 'subj-other', accent: 'accent-other', seg: 'dist-seg-other' }
   };
 
   function uid() {
@@ -23,9 +24,27 @@
     return `${y}-${m}-${day}`;
   }
 
+  function getTodayWeekdayNum() {
+    const jsDay = new Date().getDay(); // 0=Sun..6=Sat
+    return jsDay === 0 ? 7 : jsDay; // 1=Mon..7=Sun
+  }
+
+  // 兼容旧版 studyLogs（纯数字）与新版（对象 { total, bySubject }）
+  function normalizeDayLog(entry) {
+    if (!entry) return { total: 0, bySubject: {} };
+    if (typeof entry === 'number') {
+      return { total: entry, bySubject: entry > 0 ? { other: entry } : {} };
+    }
+    return {
+      total: Number(entry.total) || 0,
+      bySubject: Object.assign({}, entry.bySubject || {})
+    };
+  }
+
   function createDefaultData() {
     return {
       theme: 'light',
+      dailyGoalHours: 7,
       currentWeekId: 'w1',
       weeks: [
         {
@@ -104,6 +123,7 @@
       ],
       studyLogs: {},
       scores: [],
+      quizMarks: {},
       books: [
         { id: 'b1', name: '数学二：张宇《基础30讲》（蓝开·高数+线代）', stage: '基础必备 · 已选蓝开', bought: true },
         { id: 'b2', name: '英语二：《考研词汇闪过》', stage: '筑基必备 · 已拥有', bought: true },
@@ -120,60 +140,64 @@
 
   const WEEK1_QUIZ = [
     {
-      tag: '数学二 · 10分',
+      id: 'q1', subject: 'math', points: 10, tag: '数学二 · 10分',
       q: '1. 求极限：lim(x→0) (sinx - x·cosx) / x³',
       a: '答案：1/3\n解析：用洛必达法则求导一次得 (x·sinx)/(3x²) = sinx/(3x) → 1/3；或用泰勒展开 sinx = x - x³/6，x·cosx = x - x³/2，相减得 (1/3)x³。'
     },
     {
-      tag: '数学二 · 10分',
+      id: 'q2', subject: 'math', points: 10, tag: '数学二 · 10分',
       q: '2. 求极限：lim(x→∞) (1 + 2/x)^(3x)',
       a: '答案：e⁶\n解析：凑重要极限 [(1 + 2/x)^(x/2)]⁶ → e⁶。'
     },
     {
-      tag: '数学二 · 10分',
+      id: 'q3', subject: 'math', points: 10, tag: '数学二 · 10分',
       q: '3. 已知 lim(x→0) [√(1+ax) - 1] / ln(1+2x) = 2，求常数 a。',
       a: '答案：a = 8\n解析：分子等价于 (1/2)ax，分母等价于 2x，比值 a/4 = 2 ⇒ a = 8。'
     },
     {
-      tag: '数学二 · 10分',
+      id: 'q4', subject: 'math', points: 10, tag: '数学二 · 10分',
       q: '4. 求 f(x) = (x² - 1) / (x² - 3x + 2) 的间断点并判断类型。',
       a: '答案：x=1 为第一类可去间断点（极限=-2）；x=2 为第二类无穷间断点（极限=∞）。'
     },
     {
-      tag: '数学二 · 10分',
+      id: 'q5', subject: 'math', points: 10, tag: '数学二 · 10分',
       q: '5. 用夹逼准则求：lim(n→∞) [n/(n²+1) + n/(n²+2) + ... + n/(n²+n)]',
       a: '答案：1\n解析：放缩得 n²/(n²+n) ≤ 原式 ≤ n²/(n²+1)，两端极限均为 1。'
     },
     {
-      tag: '英语二 · 10分',
+      id: 'q6', subject: 'english', points: 10, tag: '英语二 · 10分',
       q: '6. 英译汉高频词：achieve / require / available / indicate / affect',
       a: '答案：achieve(v.实现) / require(v.需要) / available(adj.可获得的) / indicate(v.表明) / affect(v.影响)。完整10词见《第01周达标测验卷与解析.md》。'
     },
     {
-      tag: '英语二 · 10分',
+      id: 'q7', subject: 'english', points: 10, tag: '英语二 · 10分',
       q: '7. 判断句型并翻译：My advisor gave me some valuable advice.',
       a: '答案：主谓双宾（SVOO）。翻译：我的导师给了我一些宝贵的建议。（其余4句见完整测验文档）'
     },
     {
-      tag: '自控原理 · 6分',
+      id: 'q8', subject: 'control', points: 6, tag: '自控原理 · 6分',
       q: '8. 开环与闭环控制最本质的区别是什么？控制系统的三项基本性能要求是什么？',
       a: '答案：① 最本质区别在于是否存在反馈通道；② 三项基本要求：稳定性（稳）、快速性（快）、准确性（准）。'
     },
     {
-      tag: '自控原理 · 8分',
+      id: 'q9', subject: 'control', points: 8, tag: '自控原理 · 8分',
       q: '9. 求 F(s) = (s+5) / [s(s+2)(s+3)] 的拉普拉斯反变换 f(t) (t≥0)。',
       a: '答案：f(t) = 5/6 - (3/2)e^(-2t) + (2/3)e^(-3t)\n解析：部分分式展开 A/s + B/(s+2) + C/(s+3)，留数法得 A=5/6, B=-3/2, C=2/3。'
     },
     {
-      tag: '自控原理 · 16分',
+      id: 'q10', subject: 'control', points: 16, tag: '自控原理 · 16分',
       q: '10. 零初始条件下 d²c/dt² + 5dc/dt + 6c = 2dr/dt + 3r，求传递函数 G(s)、零极点及单位阶跃稳态输出 c(∞)。',
       a: '答案：① G(s) = (2s+3)/(s²+5s+6) = (2s+3)/[(s+2)(s+3)]；\n② 零点 z=-1.5，极点 p1=-2, p2=-3；\n③ sC(s)极点均在左半平面，满足终值定理，c(∞) = lim(s→0) (2s+3)/[(s+2)(s+3)] = 0.5。'
     }
   ];
 
-  // 状态管理
+  // 状态
   let state = loadState();
   let selectedDay = 0; // 0 = 全部, 1..7 = 周一..周日
+  let selectedSubjectFilter = null; // null 或 math/english/control/politics/other
+  let hideDoneOnly = false;
+  let activeFocusSubject = 'math';
+  let activeFocusTaskTitle = '';
 
   function loadState() {
     try {
@@ -183,7 +207,10 @@
       if (!parsed || !Array.isArray(parsed.weeks) || parsed.weeks.length === 0) {
         return createDefaultData();
       }
-      return Object.assign(createDefaultData(), parsed);
+      const merged = Object.assign(createDefaultData(), parsed);
+      if (!merged.quizMarks || typeof merged.quizMarks !== 'object') merged.quizMarks = {};
+      if (!merged.dailyGoalHours || merged.dailyGoalHours < 1) merged.dailyGoalHours = 7;
+      return merged;
     } catch {
       return createDefaultData();
     }
@@ -205,6 +232,25 @@
     return state.weeks.find(w => w.id === state.currentWeekId) || state.weeks[0];
   }
 
+  // 通用弹窗开关
+  function openModal(id) {
+    document.getElementById(id).classList.add('open');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  document.querySelectorAll('[data-close-modal]').forEach(btn => {
+    btn.onclick = () => closeModal(btn.dataset.closeModal);
+  });
+
+  document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) backdrop.classList.remove('open');
+    };
+  });
+
   // 倒计时
   function renderCountdown() {
     const diffMs = EXAM_DATE - new Date();
@@ -212,17 +258,20 @@
     document.getElementById('countdownBadge').textContent = `距 28 考研初试还有 ${days} 天`;
   }
 
-  // 主题
+  // 主题与系统状态栏颜色同步
   function applyTheme() {
     const isDark = state.theme === 'dark';
     document.body.classList.toggle('dark', isDark);
     document.getElementById('themeToggleBtn').textContent = isDark ? '☀️' : '🌙';
+    const metaTheme = document.getElementById('themeColorMeta');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#1e293b' : '#ffffff');
   }
 
-  // 渲染周选择器 + 周进度 + 任务列表
+  // ========== 周计划渲染 ==========
   function renderPlan() {
     const week = getCurrentWeek();
     state.currentWeekId = week.id;
+    const todayWeekday = getTodayWeekdayNum();
 
     // 周列表
     const strip = document.getElementById('weekStrip');
@@ -234,43 +283,66 @@
       btn.onclick = () => {
         state.currentWeekId = w.id;
         selectedDay = 0;
+        selectedSubjectFilter = null;
         saveState();
         renderPlan();
       };
       strip.appendChild(btn);
     });
 
-    // 周标题与进度
+    // 周标题与环形进度
     document.getElementById('currentWeekTitle').textContent = week.title;
-    document.getElementById('currentWeekSubtitle').textContent = week.subtitle || '点击右上角编辑本周目标';
+    document.getElementById('currentWeekSubtitle').textContent = week.subtitle || '点击「管理」编辑本周目标';
 
     const total = week.tasks.length;
     const done = week.tasks.filter(t => t.done).length;
     const pct = total ? Math.round((done / total) * 100) : 0;
-    document.getElementById('weekProgressPct').textContent = `${pct}%`;
-    document.getElementById('weekProgressCount').textContent = `${done}/${total} 项`;
-    document.getElementById('weekProgressBar').style.width = `${pct}%`;
+    const totalHours = week.tasks.reduce((sum, t) => sum + (Number(t.hours) || 0), 0);
+    const doneHours = week.tasks.filter(t => t.done).reduce((sum, t) => sum + (Number(t.hours) || 0), 0);
 
-    // 科目统计
+    document.getElementById('weekHoursSummary').textContent = `本周计划 ${totalHours.toFixed(1)}h · 已完成 ${doneHours.toFixed(1)}h`;
+    document.getElementById('weekProgressPct').textContent = `${pct}%`;
+    document.getElementById('weekProgressCount').textContent = `${done}/${total}`;
+    const offset = RING_CIRCUMFERENCE * (1 - pct / 100);
+    document.getElementById('weekRingFg').style.strokeDashoffset = String(offset);
+
+    // 可点击学科筛选胶囊
     const chipWrap = document.getElementById('subjectSummaryChips');
     chipWrap.innerHTML = '';
     Object.entries(SUBJECT_META).forEach(([key, meta]) => {
       const items = week.tasks.filter(t => t.subject === key);
       if (!items.length) return;
       const doneCnt = items.filter(t => t.done).length;
-      const span = document.createElement('span');
-      span.className = `subject-chip ${meta.cls}`;
-      span.textContent = `${meta.name} ${doneCnt}/${items.length}`;
-      chipWrap.appendChild(span);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `subject-chip ${meta.cls}` + (selectedSubjectFilter === key ? ' selected' : '');
+      btn.textContent = `${meta.name} ${doneCnt}/${items.length}`;
+      btn.onclick = () => {
+        selectedSubjectFilter = selectedSubjectFilter === key ? null : key;
+        renderPlan();
+      };
+      chipWrap.appendChild(btn);
     });
 
-    // 星期筛选
+    // 快捷筛选按钮状态
+    const hideBtn = document.getElementById('hideDoneToggleBtn');
+    hideBtn.classList.toggle('active', hideDoneOnly);
+    const clearSubjBtn = document.getElementById('clearSubjectFilterBtn');
+    if (selectedSubjectFilter) {
+      clearSubjBtn.style.display = 'inline-block';
+      clearSubjBtn.textContent = `仅看 ${SUBJECT_META[selectedSubjectFilter].name} ✕`;
+    } else {
+      clearSubjBtn.style.display = 'none';
+    }
+
+    // 星期筛选条（标出今天）
     const dayBar = document.getElementById('dayFilterBar');
     dayBar.innerHTML = '';
     DAYS.forEach((label, idx) => {
       const btn = document.createElement('button');
-      btn.className = 'day-btn' + (selectedDay === idx ? ' active' : '');
-      btn.textContent = label;
+      const isToday = idx === todayWeekday;
+      btn.className = 'day-btn' + (selectedDay === idx ? ' active' : '') + (isToday ? ' is-today' : '');
+      btn.innerHTML = isToday ? `${label}<span class="today-dot">今</span>` : label;
       btn.onclick = () => {
         selectedDay = idx;
         renderPlan();
@@ -278,15 +350,16 @@
       dayBar.appendChild(btn);
     });
 
-    // 任务列表
+    // 过滤任务
     const listEl = document.getElementById('taskList');
     listEl.innerHTML = '';
-    const filtered = selectedDay === 0
-      ? week.tasks
-      : week.tasks.filter(t => Number(t.day) === selectedDay);
+    let filtered = week.tasks.slice();
+    if (selectedDay !== 0) filtered = filtered.filter(t => Number(t.day) === selectedDay);
+    if (selectedSubjectFilter) filtered = filtered.filter(t => t.subject === selectedSubjectFilter);
+    if (hideDoneOnly) filtered = filtered.filter(t => !t.done);
 
     if (!filtered.length) {
-      listEl.innerHTML = `<div class="empty-state">这一天还没有安排任务，点右下角「＋」实时添加！</div>`;
+      listEl.innerHTML = `<div class="empty-state">${hideDoneOnly ? '太棒了，当前筛选下没有未完成任务！' : '这一天还没有安排任务，点右下角「＋」实时添加！'}</div>`;
     } else {
       const groups = {};
       filtered.forEach(t => {
@@ -297,21 +370,24 @@
 
       Object.keys(groups).sort((a, b) => Number(a) - Number(b)).forEach(dayNum => {
         const dayTasks = groups[dayNum];
-        const totalHrs = dayTasks.reduce((acc, t) => acc + (Number(t.hours) || 0), 0);
+        const dayHrs = dayTasks.reduce((acc, t) => acc + (Number(t.hours) || 0), 0);
+        const isTodayGroup = Number(dayNum) === todayWeekday;
         const header = document.createElement('div');
         header.className = 'day-group-title';
-        header.innerHTML = `<span>${DAYS[dayNum]}</span><span>预计 ${totalHrs.toFixed(1)}h</span>`;
+        header.innerHTML = `<span>${DAYS[dayNum]}${isTodayGroup ? ' · 今天' : ''}</span><span>预计 ${dayHrs.toFixed(1)}h</span>`;
         listEl.appendChild(header);
 
         dayTasks.forEach(task => {
           const meta = SUBJECT_META[task.subject] || SUBJECT_META.other;
           const card = document.createElement('div');
-          card.className = 'task-item' + (task.done ? ' done' : '');
+          card.className = `task-item ${meta.accent}` + (task.done ? ' done' : '');
 
-          const checkBtn = document.createElement('button');
-          checkBtn.className = 'task-check';
-          checkBtn.innerHTML = task.done ? '✓' : '';
-          checkBtn.onclick = () => {
+          const checkWrap = document.createElement('button');
+          checkWrap.type = 'button';
+          checkWrap.className = 'task-check-wrap';
+          checkWrap.setAttribute('aria-label', task.done ? '取消完成' : '标记完成');
+          checkWrap.innerHTML = `<span class="task-check-box">${task.done ? '✓' : ''}</span>`;
+          checkWrap.onclick = () => {
             task.done = !task.done;
             saveState();
             renderPlan();
@@ -329,38 +405,66 @@
           body.querySelector('.task-text').textContent = task.text;
           body.onclick = () => openTaskModal(task);
 
-          card.appendChild(checkBtn);
+          const focusBtn = document.createElement('button');
+          focusBtn.type = 'button';
+          focusBtn.className = 'task-focus-btn';
+          focusBtn.title = '去专注计时';
+          focusBtn.textContent = '▶';
+          focusBtn.onclick = () => launchFocusFromTask(task);
+
+          card.appendChild(checkWrap);
           card.appendChild(body);
+          card.appendChild(focusBtn);
           listEl.appendChild(card);
         });
       });
     }
 
-    // 复盘文本
-    const reviewInput = document.getElementById('weekReviewInput');
-    reviewInput.value = week.review || '';
+    document.getElementById('weekReviewInput').value = week.review || '';
   }
 
-  // 任务弹窗
-  const taskModal = document.getElementById('taskModal');
+  document.getElementById('hideDoneToggleBtn').onclick = () => {
+    hideDoneOnly = !hideDoneOnly;
+    renderPlan();
+  };
+
+  document.getElementById('clearSubjectFilterBtn').onclick = () => {
+    selectedSubjectFilter = null;
+    renderPlan();
+  };
+
+  // 从任务一键直达专注计时
+  function launchFocusFromTask(task) {
+    const validSubj = ['math', 'english', 'control', 'politics'].includes(task.subject) ? task.subject : 'math';
+    setFocusSubject(validSubj);
+    activeFocusTaskTitle = task.text;
+    const banner = document.getElementById('activeFocusBanner');
+    document.getElementById('activeFocusTaskText').textContent = `当前任务：${task.text}`;
+    banner.style.display = 'flex';
+    switchTab('focus');
+    showToast(`已切至「${SUBJECT_META[validSubj].name}」专注模式`);
+  }
+
+  document.getElementById('clearFocusTaskBtn').onclick = () => {
+    activeFocusTaskTitle = '';
+    document.getElementById('activeFocusBanner').style.display = 'none';
+  };
+
+  // ========== 任务弹窗（含推迟到明天） ==========
   function openTaskModal(task = null) {
     document.getElementById('taskModalTitle').textContent = task ? '编辑任务' : '新增周任务';
     document.getElementById('taskIdInput').value = task ? task.id : '';
-    document.getElementById('taskSubjectInput').value = task ? task.subject : 'math';
-    document.getElementById('taskDayInput').value = task ? String(task.day) : String(selectedDay || 1);
+    document.getElementById('taskSubjectInput').value = task ? task.subject : (selectedSubjectFilter || 'math');
+    document.getElementById('taskDayInput').value = task ? String(task.day) : String(selectedDay || getTodayWeekdayNum());
     document.getElementById('taskHoursInput').value = task ? task.hours : 1.5;
     document.getElementById('taskTextInput').value = task ? task.text : '';
     document.getElementById('deleteTaskBtn').style.display = task ? 'inline-block' : 'none';
-    taskModal.classList.add('open');
-  }
-
-  function closeTaskModal() {
-    taskModal.classList.remove('open');
+    const postponeBtn = document.getElementById('postponeTaskBtn');
+    postponeBtn.style.display = (task && Number(task.day) < 7) ? 'inline-block' : 'none';
+    openModal('taskModal');
   }
 
   document.getElementById('fabAddTask').onclick = () => openTaskModal(null);
-  document.getElementById('closeTaskModal').onclick = closeTaskModal;
-  taskModal.onclick = (e) => { if (e.target === taskModal) closeTaskModal(); };
 
   document.getElementById('taskForm').onsubmit = (e) => {
     e.preventDefault();
@@ -383,8 +487,20 @@
       showToast('已添加到本周计划');
     }
     saveState();
-    closeTaskModal();
+    closeModal('taskModal');
     renderPlan();
+  };
+
+  document.getElementById('postponeTaskBtn').onclick = () => {
+    const id = document.getElementById('taskIdInput').value;
+    const week = getCurrentWeek();
+    const target = week.tasks.find(t => t.id === id);
+    if (!target || Number(target.day) >= 7) return;
+    target.day = Number(target.day) + 1;
+    saveState();
+    closeModal('taskModal');
+    renderPlan();
+    showToast(`已顺延至${DAYS[target.day]}`);
   };
 
   document.getElementById('deleteTaskBtn').onclick = () => {
@@ -392,36 +508,77 @@
     const week = getCurrentWeek();
     week.tasks = week.tasks.filter(t => t.id !== id);
     saveState();
-    closeTaskModal();
+    closeModal('taskModal');
     renderPlan();
     showToast('已删除任务');
   };
 
-  // 新建周 & 编辑周标题
+  // ========== 周管理弹窗（新建/编辑/复制/删除） ==========
   document.getElementById('addWeekBtn').onclick = () => {
     const nextNum = state.weeks.length + 1;
-    const title = prompt('输入新周名称：', `第 ${nextNum} 周`);
-    if (!title) return;
-    const subtitle = prompt('输入本周核心目标（可留空）：', '按阶段稳步推进') || '';
-    const newWeek = { id: uid(), title: title.trim(), subtitle: subtitle.trim(), review: '', tasks: [] };
-    state.weeks.push(newWeek);
-    state.currentWeekId = newWeek.id;
-    selectedDay = 0;
-    saveState();
-    renderPlan();
-    showToast(`已创建 ${newWeek.title}`);
+    document.getElementById('weekModalTitle').textContent = '新建周计划';
+    document.getElementById('weekModeInput').value = 'new';
+    document.getElementById('weekTitleInput').value = `第 ${nextNum} 周`;
+    document.getElementById('weekSubtitleInput').value = '按阶段稳步推进';
+    document.getElementById('weekCloneRow').style.display = 'block';
+    document.getElementById('weekCloneCheckbox').checked = false;
+    document.getElementById('deleteWeekBtn').style.display = 'none';
+    openModal('weekModal');
   };
 
   document.getElementById('editWeekMetaBtn').onclick = () => {
     const week = getCurrentWeek();
-    const title = prompt('修改周名称：', week.title);
+    document.getElementById('weekModalTitle').textContent = '管理当前周';
+    document.getElementById('weekModeInput').value = 'edit';
+    document.getElementById('weekTitleInput').value = week.title;
+    document.getElementById('weekSubtitleInput').value = week.subtitle || '';
+    document.getElementById('weekCloneRow').style.display = 'none';
+    document.getElementById('deleteWeekBtn').style.display = state.weeks.length > 1 ? 'inline-block' : 'none';
+    openModal('weekModal');
+  };
+
+  document.getElementById('weekForm').onsubmit = (e) => {
+    e.preventDefault();
+    const mode = document.getElementById('weekModeInput').value;
+    const title = document.getElementById('weekTitleInput').value.trim();
+    const subtitle = document.getElementById('weekSubtitleInput').value.trim();
     if (!title) return;
-    const subtitle = prompt('修改本周核心目标：', week.subtitle || '');
-    week.title = title.trim();
-    if (subtitle !== null) week.subtitle = subtitle.trim();
+
+    if (mode === 'new') {
+      const shouldClone = document.getElementById('weekCloneCheckbox').checked;
+      const curWeek = getCurrentWeek();
+      const clonedTasks = shouldClone
+        ? curWeek.tasks.map(t => ({ ...t, id: uid(), done: false }))
+        : [];
+      const newWeek = { id: uid(), title, subtitle, review: '', tasks: clonedTasks };
+      state.weeks.push(newWeek);
+      state.currentWeekId = newWeek.id;
+      selectedDay = 0;
+      selectedSubjectFilter = null;
+      showToast(shouldClone ? `已复制模板并创建 ${title}` : `已创建 ${title}`);
+    } else {
+      const week = getCurrentWeek();
+      week.title = title;
+      week.subtitle = subtitle;
+      showToast('已更新周目标');
+    }
     saveState();
+    closeModal('weekModal');
     renderPlan();
-    showToast('已更新周目标');
+  };
+
+  document.getElementById('deleteWeekBtn').onclick = () => {
+    if (state.weeks.length <= 1) return showToast('至少需要保留一周计划');
+    const week = getCurrentWeek();
+    if (!confirm(`确定删除「${week.title}」及其全部任务吗？`)) return;
+    state.weeks = state.weeks.filter(w => w.id !== week.id);
+    state.currentWeekId = state.weeks[0].id;
+    selectedDay = 0;
+    selectedSubjectFilter = null;
+    saveState();
+    closeModal('weekModal');
+    renderPlan();
+    showToast('已删除该周');
   };
 
   document.getElementById('weekReviewInput').addEventListener('input', (e) => {
@@ -431,38 +588,68 @@
     document.getElementById('reviewSavedHint').textContent = '已自动保存';
   });
 
-  // ========== 专注计时器 ==========
+  // ========== 专注计时器（时间戳防锁屏飘移 + 分科统计） ==========
   let timerMins = 45;
-  let timerSeconds = 45 * 60;
-  let elapsedSeconds = 0;
+  let accumulatedSec = 0; // 已累计的暂停前秒数
+  let runStartMs = null;  // 当前段开始时间戳
   let timerRunning = false;
   let timerInterval = null;
 
+  function getElapsedSecondsNow() {
+    if (!timerRunning || !runStartMs) return accumulatedSec;
+    return accumulatedSec + Math.floor((Date.now() - runStartMs) / 1000);
+  }
+
   function formatMMSS(sec) {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
+    const safe = Math.max(0, sec);
+    const m = Math.floor(safe / 60);
+    const s = safe % 60;
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
-  function updateTimerDisplay() {
-    const showSec = timerMins === 0 ? elapsedSeconds : timerSeconds;
-    document.getElementById('timerDisplay').textContent = formatMMSS(showSec);
+  function setFocusSubject(subj) {
+    activeFocusSubject = subj;
+    document.querySelectorAll('#timerSubjectRow .pill-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.subject === subj);
+    });
   }
 
-  function addStudyMinutes(mins) {
+  function syncTimerTick() {
+    const elapsed = getElapsedSecondsNow();
+    if (timerMins === 0) {
+      document.getElementById('timerDisplay').textContent = formatMMSS(elapsed);
+      return;
+    }
+    const targetSec = timerMins * 60;
+    const remain = targetSec - elapsed;
+    if (remain <= 0) {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      runStartMs = null;
+      accumulatedSec = 0;
+      document.getElementById('timerStartBtn').textContent = '开始专注';
+      document.getElementById('timerDisplay').textContent = formatMMSS(targetSec);
+      addStudyMinutes(timerMins, activeFocusSubject);
+      return;
+    }
+    document.getElementById('timerDisplay').textContent = formatMMSS(remain);
+  }
+
+  function addStudyMinutes(mins, subject = activeFocusSubject) {
     if (mins <= 0) return;
     const key = todayStr(0);
-    state.studyLogs[key] = (state.studyLogs[key] || 0) + mins;
+    const dayLog = normalizeDayLog(state.studyLogs[key]);
+    dayLog.total += mins;
+    dayLog.bySubject[subject] = (dayLog.bySubject[subject] || 0) + mins;
+    state.studyLogs[key] = dayLog;
     saveState();
     renderFocusStats();
-    showToast(`已记录 ${mins} 分钟学习时长！`);
+    const sName = (SUBJECT_META[subject] || SUBJECT_META.other).name;
+    showToast(`已为「${sName}」记录 ${mins} 分钟！`);
   }
 
   document.querySelectorAll('#timerSubjectRow .pill-btn').forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll('#timerSubjectRow .pill-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-    };
+    btn.onclick = () => setFocusSubject(btn.dataset.subject);
   });
 
   document.querySelectorAll('.mode-chip').forEach(chip => {
@@ -471,76 +658,108 @@
       document.querySelectorAll('.mode-chip').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       timerMins = Number(chip.dataset.mins);
-      timerSeconds = timerMins * 60;
-      elapsedSeconds = 0;
-      updateTimerDisplay();
+      accumulatedSec = 0;
+      runStartMs = null;
+      syncTimerTick();
     };
   });
 
   document.getElementById('timerStartBtn').onclick = () => {
     const btn = document.getElementById('timerStartBtn');
     if (timerRunning) {
+      accumulatedSec = getElapsedSecondsNow();
+      runStartMs = null;
       clearInterval(timerInterval);
       timerRunning = false;
       btn.textContent = '继续专注';
       return;
     }
     timerRunning = true;
+    runStartMs = Date.now();
     btn.textContent = '暂停';
-    timerInterval = setInterval(() => {
-      elapsedSeconds += 1;
-      if (timerMins > 0) {
-        timerSeconds -= 1;
-        if (timerSeconds <= 0) {
-          clearInterval(timerInterval);
-          timerRunning = false;
-          btn.textContent = '开始专注';
-          addStudyMinutes(timerMins);
-          timerSeconds = timerMins * 60;
-          elapsedSeconds = 0;
-        }
-      }
-      updateTimerDisplay();
-    }, 1000);
+    syncTimerTick();
+    timerInterval = setInterval(syncTimerTick, 500);
   };
 
   document.getElementById('timerResetBtn').onclick = () => {
     clearInterval(timerInterval);
     timerRunning = false;
+    runStartMs = null;
+    accumulatedSec = 0;
     document.getElementById('timerStartBtn').textContent = '开始专注';
-    timerSeconds = timerMins * 60;
-    elapsedSeconds = 0;
-    updateTimerDisplay();
+    syncTimerTick();
   };
 
   document.getElementById('timerSaveBtn').onclick = () => {
-    const mins = Math.round(elapsedSeconds / 60);
+    const totalElapsed = getElapsedSecondsNow();
+    const mins = Math.round(totalElapsed / 60);
     if (mins < 1) return showToast('当前计时不足 1 分钟');
-    addStudyMinutes(mins);
-    elapsedSeconds = 0;
-    if (timerMins === 0) updateTimerDisplay();
+    addStudyMinutes(mins, activeFocusSubject);
+    accumulatedSec = 0;
+    if (timerRunning) runStartMs = Date.now();
+    syncTimerTick();
   };
 
-  document.querySelectorAll('[data-add-min]').forEach(btn => {
-    btn.onclick = () => addStudyMinutes(Number(btn.dataset.addMin));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && timerRunning) syncTimerTick();
   });
 
+  document.querySelectorAll('[data-add-min]').forEach(btn => {
+    btn.onclick = () => addStudyMinutes(Number(btn.dataset.addMin), activeFocusSubject);
+  });
+
+  document.getElementById('todayGoalTag').onclick = () => {
+    const steps = [6, 6.5, 7, 7.5, 8];
+    const idx = steps.indexOf(Number(state.dailyGoalHours));
+    state.dailyGoalHours = steps[(idx + 1) % steps.length];
+    saveState();
+    renderFocusStats();
+    showToast(`每日目标已切换为 ${state.dailyGoalHours.toFixed(1)} 小时`);
+  };
+
   function renderFocusStats() {
-    const todayMins = state.studyLogs[todayStr(0)] || 0;
-    const hrs = todayMins / 60;
+    const goalHrs = Number(state.dailyGoalHours) || 7;
+    document.getElementById('todayGoalTag').textContent = `目标 ${goalHrs.toFixed(1)}h ✎`;
+
+    const todayLog = normalizeDayLog(state.studyLogs[todayStr(0)]);
+    const hrs = todayLog.total / 60;
     document.getElementById('todayHoursBig').textContent = `${hrs.toFixed(1)} 小时`;
-    const pct = Math.min(100, Math.round((hrs / 7) * 100));
+    const pct = Math.min(100, Math.round((hrs / goalHrs) * 100));
     document.getElementById('todayGoalBar').style.width = `${pct}%`;
 
+    // 今日分科分布条
+    const distBar = document.getElementById('subjectDistBar');
+    const distLegend = document.getElementById('subjectDistLegend');
+    distBar.innerHTML = '';
+    distLegend.innerHTML = '';
+    if (todayLog.total > 0) {
+      Object.entries(SUBJECT_META).forEach(([key, meta]) => {
+        const mins = todayLog.bySubject[key] || 0;
+        if (mins <= 0) return;
+        const seg = document.createElement('div');
+        seg.className = meta.seg;
+        seg.style.width = `${(mins / todayLog.total) * 100}%`;
+        distBar.appendChild(seg);
+
+        const leg = document.createElement('span');
+        leg.className = 'legend-item';
+        leg.innerHTML = `<span class="legend-dot ${meta.seg}"></span>${meta.name} ${(mins / 60).toFixed(1)}h`;
+        distLegend.appendChild(leg);
+      });
+    } else {
+      distLegend.innerHTML = '<span>今日尚无专注记录，选个科目开始第一段计时吧！</span>';
+    }
+
+    // 近 7 天柱状图
     const chart = document.getElementById('weeklyChart');
     chart.innerHTML = '';
     const daysData = [];
     for (let i = -6; i <= 0; i++) {
       const k = todayStr(i);
-      const val = (state.studyLogs[k] || 0) / 60;
+      const val = normalizeDayLog(state.studyLogs[k]).total / 60;
       daysData.push({ label: k.slice(5), hrs: val });
     }
-    const maxHrs = Math.max(7, ...daysData.map(d => d.hrs));
+    const maxHrs = Math.max(goalHrs, ...daysData.map(d => d.hrs));
     daysData.forEach(d => {
       const col = document.createElement('div');
       col.className = 'bar-col';
@@ -554,57 +773,173 @@
     });
   }
 
-  // ========== 测验与成绩 ==========
+  // ========== 测验互动算分与成绩档案 ==========
+  function calcQuizScores() {
+    let math = 0, english = 0, control = 0;
+    WEEK1_QUIZ.forEach(item => {
+      if (state.quizMarks[item.id] === 'right') {
+        if (item.subject === 'math') math += item.points;
+        if (item.subject === 'english') english += item.points;
+        if (item.subject === 'control') control += item.points;
+      }
+    });
+    return { math, english, control, total: math + english + control };
+  }
+
+  function updateQuizLiveBar() {
+    const s = calcQuizScores();
+    document.getElementById('quizLiveTotal').textContent = String(s.total);
+    document.getElementById('quizLiveBreakdown').textContent = `数${s.math} · 英${s.english} · 控${s.control}`;
+  }
+
   function renderQuiz() {
+    // 成绩档案（安全文本渲染 + 可删除）
     const scoreList = document.getElementById('scoreList');
     if (!state.scores.length) {
-      scoreList.innerHTML = `<div class="empty-state">还没有周测记录，周日上午考完点右上角「+ 记录成绩」打卡！</div>`;
+      scoreList.innerHTML = `<div class="empty-state">还没有周测记录，周日上午自测完点下方「一键入档」即可！</div>`;
     } else {
       scoreList.innerHTML = '';
       state.scores.slice().reverse().forEach(s => {
         const total = Number(s.math) + Number(s.eng) + Number(s.ctrl);
         const div = document.createElement('div');
         div.className = 'score-item';
-        div.innerHTML = `
-          <div class="score-top">
-            <span>${s.title} (${s.date})</span>
-            <span class="score-total">${total} 分</span>
-          </div>
-          <div class="score-breakdown">数学 ${s.math} ｜ 英语 ${s.eng} ｜ 自控 ${s.ctrl}</div>
-          ${s.note ? `<div class="score-note">错题备忘：${s.note}</div>` : ''}
-        `;
+
+        const top = document.createElement('div');
+        top.className = 'score-top';
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = `${s.title} (${s.date})`;
+
+        const right = document.createElement('div');
+        right.className = 'score-right';
+        const totalSpan = document.createElement('span');
+        totalSpan.className = 'score-total';
+        totalSpan.textContent = `${total} 分`;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'text-btn';
+        delBtn.style.color = 'var(--danger)';
+        delBtn.textContent = '删除';
+        delBtn.onclick = () => {
+          if (!confirm(`确定删除「${s.title}」的成绩记录？`)) return;
+          state.scores = state.scores.filter(item => item.id !== s.id);
+          saveState();
+          renderQuiz();
+          showToast('已删除成绩记录');
+        };
+        right.appendChild(totalSpan);
+        right.appendChild(delBtn);
+        top.appendChild(titleSpan);
+        top.appendChild(right);
+
+        const breakdown = document.createElement('div');
+        breakdown.className = 'score-breakdown';
+        breakdown.textContent = `数学 ${s.math} ｜ 英语 ${s.eng} ｜ 自控 ${s.ctrl}`;
+
+        div.appendChild(top);
+        div.appendChild(breakdown);
+
+        if (s.note) {
+          const noteDiv = document.createElement('div');
+          noteDiv.className = 'score-note';
+          noteDiv.textContent = `错题备忘：${s.note}`;
+          div.appendChild(noteDiv);
+        }
         scoreList.appendChild(div);
       });
     }
 
+    // 互动题目卡片
     const quizEl = document.getElementById('quizContainer');
-    if (!quizEl.children.length) {
-      WEEK1_QUIZ.forEach(item => {
-        const card = document.createElement('div');
-        card.className = 'quiz-q';
-        card.innerHTML = `
-          <div class="task-meta"><span class="badge-soft">${item.tag}</span></div>
-          <div class="quiz-q-title"></div>
-          <button class="text-btn toggle-ans-btn">查看解析</button>
-          <div class="quiz-answer"></div>
-        `;
-        card.querySelector('.quiz-q-title').textContent = item.q;
-        const ansEl = card.querySelector('.quiz-answer');
-        ansEl.textContent = item.a;
-        const btn = card.querySelector('.toggle-ans-btn');
-        btn.onclick = () => {
-          const open = ansEl.classList.toggle('open');
-          btn.textContent = open ? '收起解析' : '查看解析';
-        };
-        quizEl.appendChild(card);
-      });
-    }
+    quizEl.innerHTML = '';
+    WEEK1_QUIZ.forEach(item => {
+      const mark = state.quizMarks[item.id] || null;
+      const card = document.createElement('div');
+      card.className = 'quiz-q' + (mark === 'right' ? ' marked-right' : mark === 'wrong' ? ' marked-wrong' : '');
+
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'task-meta';
+      metaDiv.innerHTML = `<span class="badge-soft">${item.tag}</span>`;
+
+      const titleDiv = document.createElement('div');
+      titleDiv.className = 'quiz-q-title';
+      titleDiv.textContent = item.q;
+
+      const ansEl = document.createElement('div');
+      ansEl.className = 'quiz-answer';
+      ansEl.textContent = item.a;
+
+      const actions = document.createElement('div');
+      actions.className = 'quiz-q-actions';
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'text-btn';
+      toggleBtn.textContent = '查看解析';
+      toggleBtn.onclick = () => {
+        const open = ansEl.classList.toggle('open');
+        toggleBtn.textContent = open ? '收起解析' : '查看解析';
+      };
+
+      const gradeBtns = document.createElement('div');
+      gradeBtns.className = 'quiz-grade-btns';
+
+      const rightBtn = document.createElement('button');
+      rightBtn.type = 'button';
+      rightBtn.className = 'grade-btn' + (mark === 'right' ? ' active-right' : '');
+      rightBtn.textContent = `✅ 做对 +${item.points}`;
+      rightBtn.onclick = () => {
+        state.quizMarks[item.id] = mark === 'right' ? null : 'right';
+        saveState();
+        renderQuiz();
+      };
+
+      const wrongBtn = document.createElement('button');
+      wrongBtn.type = 'button';
+      wrongBtn.className = 'grade-btn' + (mark === 'wrong' ? ' active-wrong' : '');
+      wrongBtn.textContent = '❌ 做错';
+      wrongBtn.onclick = () => {
+        state.quizMarks[item.id] = mark === 'wrong' ? null : 'wrong';
+        saveState();
+        renderQuiz();
+      };
+
+      gradeBtns.appendChild(rightBtn);
+      gradeBtns.appendChild(wrongBtn);
+      actions.appendChild(toggleBtn);
+      actions.appendChild(gradeBtns);
+
+      card.appendChild(metaDiv);
+      card.appendChild(titleDiv);
+      card.appendChild(actions);
+      card.appendChild(ansEl);
+      quizEl.appendChild(card);
+    });
+
+    updateQuizLiveBar();
   }
 
-  const scoreModal = document.getElementById('scoreModal');
-  document.getElementById('addScoreBtn').onclick = () => scoreModal.classList.add('open');
-  document.getElementById('closeScoreModal').onclick = () => scoreModal.classList.remove('open');
-  scoreModal.onclick = (e) => { if (e.target === scoreModal) scoreModal.classList.remove('open'); };
+  document.getElementById('resetQuizMarkBtn').onclick = () => {
+    state.quizMarks = {};
+    saveState();
+    renderQuiz();
+    showToast('已清空自测勾选');
+  };
+
+  document.getElementById('saveQuizScoreBtn').onclick = () => {
+    const s = calcQuizScores();
+    const wrongNums = WEEK1_QUIZ.filter(q => state.quizMarks[q.id] === 'wrong').map((q, idx) => q.q.split('.')[0]);
+    document.getElementById('scoreTitleInput').value = '第 01 周达标测验';
+    document.getElementById('scoreMathInput').value = s.math;
+    document.getElementById('scoreEngInput').value = s.english;
+    document.getElementById('scoreCtrlInput').value = s.control;
+    document.getElementById('scoreNoteInput').value = wrongNums.length ? `错题题号：第 ${wrongNums.join('、')} 题` : '';
+    openModal('scoreModal');
+  };
+
+  document.getElementById('addScoreBtn').onclick = () => {
+    document.getElementById('scoreForm').reset();
+    openModal('scoreModal');
+  };
 
   document.getElementById('scoreForm').onsubmit = (e) => {
     e.preventDefault();
@@ -618,86 +953,155 @@
       note: document.getElementById('scoreNoteInput').value.trim()
     });
     saveState();
-    scoreModal.classList.remove('open');
+    closeModal('scoreModal');
     document.getElementById('scoreForm').reset();
     renderQuiz();
     showToast('成绩已入档！');
   };
 
-  // ========== 资料清单与同步 ==========
+  // ========== 资料清单（弹窗增删改） ==========
   function renderBooks() {
     const list = document.getElementById('bookList');
     list.innerHTML = '';
     state.books.forEach(b => {
       const row = document.createElement('div');
       row.className = 'book-item' + (b.bought ? ' bought' : '');
-      const check = document.createElement('button');
-      check.className = 'task-check';
-      check.innerHTML = b.bought ? '✓' : '';
-      check.onclick = () => {
+
+      const checkWrap = document.createElement('button');
+      checkWrap.type = 'button';
+      checkWrap.className = 'task-check-wrap';
+      checkWrap.innerHTML = `<span class="task-check-box">${b.bought ? '✓' : ''}</span>`;
+      checkWrap.onclick = () => {
         b.bought = !b.bought;
         saveState();
         renderBooks();
       };
+
       const info = document.createElement('div');
       info.className = 'book-info';
-      info.innerHTML = `<div class="book-name"></div><div class="book-stage"></div>`;
-      info.querySelector('.book-name').textContent = b.name;
-      info.querySelector('.book-stage').textContent = b.stage;
-      row.appendChild(check);
+      const nameEl = document.createElement('div');
+      nameEl.className = 'book-name';
+      nameEl.textContent = b.name;
+      const stageEl = document.createElement('div');
+      stageEl.className = 'book-stage';
+      stageEl.textContent = b.stage;
+      info.appendChild(nameEl);
+      info.appendChild(stageEl);
+      info.onclick = () => openBookModal(b);
+
+      row.appendChild(checkWrap);
       row.appendChild(info);
       list.appendChild(row);
     });
   }
 
-  document.getElementById('addBookBtn').onclick = () => {
-    const name = prompt('输入资料/网课名称：');
+  function openBookModal(book = null) {
+    document.getElementById('bookModalTitle').textContent = book ? '编辑资料' : '添加资料';
+    document.getElementById('bookIdInput').value = book ? book.id : '';
+    document.getElementById('bookNameInput').value = book ? book.name : '';
+    document.getElementById('bookStageInput').value = book ? book.stage : '备考补充';
+    document.getElementById('deleteBookBtn').style.display = book ? 'inline-block' : 'none';
+    openModal('bookModal');
+  }
+
+  document.getElementById('addBookBtn').onclick = () => openBookModal(null);
+
+  document.getElementById('bookForm').onsubmit = (e) => {
+    e.preventDefault();
+    const id = document.getElementById('bookIdInput').value;
+    const name = document.getElementById('bookNameInput').value.trim();
+    const stage = document.getElementById('bookStageInput').value.trim();
     if (!name) return;
-    const stage = prompt('备注（如购买阶段/渠道）：', '备考补充') || '';
-    state.books.push({ id: uid(), name: name.trim(), stage: stage.trim(), bought: false });
+    if (id) {
+      const target = state.books.find(b => b.id === id);
+      if (target) { target.name = name; target.stage = stage; }
+      showToast('已更新资料项');
+    } else {
+      state.books.push({ id: uid(), name, stage, bought: false });
+      showToast('已添加到清单');
+    }
     saveState();
+    closeModal('bookModal');
     renderBooks();
-    showToast('已添加到清单');
   };
 
+  document.getElementById('deleteBookBtn').onclick = () => {
+    const id = document.getElementById('bookIdInput').value;
+    state.books = state.books.filter(b => b.id !== id);
+    saveState();
+    closeModal('bookModal');
+    renderBooks();
+    showToast('已删除该资料');
+  };
+
+  // ========== 跨设备同步码（大文本框弹窗） ==========
+  let syncModalMode = 'export';
+
   function encodeSyncCode(obj) {
-    const json = JSON.stringify(obj);
-    return btoa(unescape(encodeURIComponent(json)));
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin);
   }
 
   function decodeSyncCode(code) {
-    const json = decodeURIComponent(escape(atob(code.trim())));
-    return JSON.parse(json);
+    const bin = atob(code.trim());
+    const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  async function copySyncCode() {
-    const code = encodeSyncCode(state);
-    try {
-      await navigator.clipboard.writeText(code);
-      showToast('同步码已复制！发到另一部手机粘贴即可');
-    } catch {
-      prompt('请手动全选复制以下同步码：', code);
+  function openSyncModal(mode) {
+    syncModalMode = mode;
+    const ta = document.getElementById('syncCodeTextarea');
+    const btn = document.getElementById('syncConfirmBtn');
+    if (mode === 'export') {
+      document.getElementById('syncModalTitle').textContent = '导出同步码';
+      document.getElementById('syncModalDesc').textContent = '点下方按钮复制同步码，通过微信“文件传输助手”发给另一部手机粘贴即可。';
+      ta.value = encodeSyncCode(state);
+      ta.readOnly = true;
+      btn.textContent = '一键复制同步码';
+    } else {
+      document.getElementById('syncModalTitle').textContent = '导入同步码';
+      document.getElementById('syncModalDesc').textContent = '在下方文本框粘贴另一部手机导出的同步码，点击确认导入即可覆盖同步。';
+      ta.value = '';
+      ta.readOnly = false;
+      btn.textContent = '确认导入并同步';
     }
+    openModal('syncModal');
   }
 
-  function pasteSyncCode() {
-    const code = prompt('请粘贴从另一部手机复制的同步码：');
-    if (!code) return;
-    try {
-      const imported = decodeSyncCode(code);
-      if (!imported || !Array.isArray(imported.weeks)) throw new Error('bad');
-      state = Object.assign(createDefaultData(), imported);
-      saveState();
-      renderAll();
-      showToast('跨设备同步成功！');
-    } catch {
-      showToast('同步码格式有误，请检查是否复制完整');
+  document.getElementById('openSyncExportBtn').onclick = () => openSyncModal('export');
+  document.getElementById('openSyncImportBtn').onclick = () => openSyncModal('import');
+  document.getElementById('quickSyncBtn').onclick = () => openSyncModal('export');
+
+  document.getElementById('syncConfirmBtn').onclick = async () => {
+    const ta = document.getElementById('syncCodeTextarea');
+    if (syncModalMode === 'export') {
+      try {
+        await navigator.clipboard.writeText(ta.value);
+        showToast('同步码已复制！发到另一部手机粘贴即可');
+      } catch {
+        ta.select();
+        document.execCommand('copy');
+        showToast('已尝试复制，若未成功请长按文本框全选复制');
+      }
+      closeModal('syncModal');
+    } else {
+      const code = ta.value.trim();
+      if (!code) return showToast('请先粘贴同步码');
+      try {
+        const imported = decodeSyncCode(code);
+        if (!imported || !Array.isArray(imported.weeks)) throw new Error('invalid');
+        state = Object.assign(createDefaultData(), imported);
+        saveState();
+        closeModal('syncModal');
+        renderAll();
+        showToast('跨设备同步成功！');
+      } catch {
+        showToast('同步码格式有误，请确认是否复制完整');
+      }
     }
-  }
-
-  document.getElementById('copySyncCodeBtn').onclick = copySyncCode;
-  document.getElementById('pasteSyncCodeBtn').onclick = pasteSyncCode;
-  document.getElementById('quickSyncBtn').onclick = () => switchTab('tools');
+  };
 
   document.getElementById('exportJsonBtn').onclick = () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -759,7 +1163,7 @@
     applyTheme();
   };
 
-  // 注册 Service Worker (支持离线访问)
+  // 注册 Service Worker (Network-First + 离线兜底)
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -773,7 +1177,7 @@
     renderFocusStats();
     renderQuiz();
     renderBooks();
-    updateTimerDisplay();
+    syncTimerTick();
   }
 
   renderAll();
